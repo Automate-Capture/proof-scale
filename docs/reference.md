@@ -1,6 +1,6 @@
 # API Reference
 
-`ProofScale` is imported as `llm_proof_tournament`. The public API:
+The distribution `proof-scale` is imported as `llm_proof_tournament`. The public API:
 
 ```python
 import llm_proof_tournament
@@ -16,7 +16,7 @@ Data model.
 
 ### `ProofDataset`
 
-Data model.
+Ten built-in statements with proofs.
 
 ### `ProofGenerator`
 
@@ -32,11 +32,11 @@ Key methods: `repair()`
 
 ### `ProofVerifier`
 
-Key methods: `score()`
+Key methods: `score()`. Scores text with keyword rules or a classifier you pass in; it is not a proof checker.
 
 ### `RLTrainer`
 
-Key methods: `step()`, `update_policy()`
+Key methods: `step()`, `update_policy()`. Computes a loss from stored rewards; does not update the generator's weights.
 
 ### `TournamentSelector`
 

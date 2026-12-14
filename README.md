@@ -96,7 +96,7 @@ All under `src/llm_proof_tournament/`.
 ## Documentation and paper
 
 - [Documentation site](https://automate-capture.github.io/proof-scale/)
-- The write-up in this repository, "MaxProof: Scaling Mathematical Proof with Generative-Verifier RL and Population-Level Test-Time Scaling" (Young, 2026), is in [`paper/`](paper/) as [LaTeX source](paper/main.tex) and [PDF](paper/ProofScale-Young2026.pdf). It describes this prototype and states that no empirical results are reported. Some of its wording, and parts of the docs site, describe components (such as a symbolic checker) that the code here does not contain.
+- The write-up in this repository, "MaxProof: Scaling Mathematical Proof with Generative-Verifier RL and Population-Level Test-Time Scaling" (Young, 2026), is in [`paper/`](paper/) as [LaTeX source](paper/main.tex) and [PDF](paper/ProofScale-Young2026.pdf). It describes this prototype, states what the code does not contain (such as a symbolic checker) and reports no empirical results.
 - The figure is rebuilt by `docs/assets/figures/src/figures.py`.
 
 ## Licence

@@ -15,137 +15,152 @@
 \maketitle
 
 \begin{abstract}
-We present \textbf{MaxProof}, a software prototype that demonstrates population‑level test‑time scaling for automated theorem proving.  The system combines a generative language model that proposes candidate proofs, a verifier that checks each candidate for logical validity, and a reinforcement‑learning (RL) trainer that improves the generator using a reward derived from verification outcomes.  At inference time a tournament module samples a population of candidates, evaluates them in parallel, and selects the highest‑scoring proof.  The implementation is packaged as a pip‑installable Python project (\texttt{llm\_proof\_tournament}) with a clean \texttt{src/} layout, an importable API, and a comprehensive unit‑test suite that exercises generation, verification, and ranking, including a deliberately corrupted proof that must be rejected.  No empirical results are reported; the paper describes the methodology, architecture, and the qualitative guarantees provided by the test suite.  Future work will benchmark scaling behaviour, explore larger language models, and integrate formal proof assistants.
+We present \textbf{MaxProof}, a software prototype of population‑level test‑time scaling for mathematical proofs.  For one statement the code draws a population of candidate proofs, scores each with a verifier, rewrites low‑scoring candidates with a repair step, and returns the candidate with the highest score after a small bonus for diversity.  By default no language model is used: the generator fills three fixed templates, the verifier counts keywords, and the repair step applies regular‑expression substitutions.  Paths that accept a Hugging Face‑style model are written but no run of them is recorded in the repository.  A reinforcement‑learning trainer stores the verifier's scores as rewards and computes a clipped policy‑gradient loss, but its optimiser step does not update the generator's weights.  There is no symbolic or formal proof checker.  The code is a Python package (\texttt{llm\_proof\_tournament}, installed from source) with a \texttt{src/} layout and a \texttt{pytest} suite of 55 tests (run in December 2026) that checks the pipeline's behaviour, including that a scripted corrupted text scores below a scripted valid one.  No empirical results are reported.
 \end{abstract}
 
-\section{Introduction}
-Automated theorem proving (ATP) has benefited from recent advances in large language models (LLMs) that can generate natural‑language proof sketches \citep{chen2023gpt}.  However, a single generated proof often lacks reliability: the model may produce syntactically plausible but logically invalid arguments.  To mitigate this, researchers have proposed \emph{generative‑verifier} loops where a verifier filters or re‑ranks candidates \citep{lee2022verifier}.  While effective, such pipelines typically evaluate a single candidate at test time, limiting robustness.
+\section*{Correction (December 2026)}
+The first version of this paper described more than the code does.  This version changes the following.
+\begin{itemize}
+    \item The verifier is described as a keyword and pattern scorer, with an optional sequence classifier, not as a symbolic checker that validates inference rules or a logic kernel.  The package contains no such checker.
+    \item The verifier lives in the \texttt{verifier} module; the paper had attributed it to \texttt{repair}, which holds the repair step.
+    \item The earlier text described a command-line interface with \texttt{train}, \texttt{test} and \texttt{run\_tournament} sub-commands, YAML configuration, parallel verification with \texttt{concurrent.futures}, a \texttt{ProofTournament} class, and a fine‑tuned causal language model.  None of these exist.  The entry point is \texttt{ProofPipeline.run}; configuration is a Python dataclass; verification is sequential; the selector class is \texttt{TournamentSelector}; the generator is template-based unless a model object is passed in.
+    \item The reinforcement‑learning description is narrowed: the trainer does not change the generator's weights, and the earlier statement that the loop runs on synthetic theorem--proof pairs is replaced by what the \texttt{data} module holds, ten built‑in elementary number‑theory problems.
+    \item The test suite is described by what it checks (55 tests, none of which measure correctness of a proof), and the claim that it shows a mathematically valid proof is preferred is removed.
+    \item The repair step and the diversity bonus, which the earlier text left out, are described.
+    \item The reference list was checked against arXiv and Crossref.  The GPT‑4 report is now credited to OpenAI; the code‑evaluation paper to its real authors; the self‑consistency paper to Wang et al.\ (the earlier list gave it to Nakano et al., whose arXiv paper of that name is a different work); and the evolution‑strategies, Go and instruction‑following entries carry their identifiers.  The ``verifier‑guided generation'' entry (Lee et al., 2022) could not be found in Crossref and is removed with the sentence that cited it.  The missing figure file and the empty BibTeX call are removed.
+\end{itemize}
 
-Population‑level test‑time scaling addresses this limitation by sampling a \emph{population} of proof candidates, verifying each in parallel, and selecting the best according to a learned scoring function.  This approach draws inspiration from evolutionary algorithms \citep{holland1992adaptation} and recent work on RL‑guided generation \citep{ouyang2022training}.  Here we describe a concrete implementation of this idea, named \textbf{MaxProof}, and provide a fully‑packaged Python project that can be used as a research baseline.
+
+\section{Introduction}
+Automated theorem proving (ATP) has benefited from recent advances in large language models (LLMs) that can generate natural‑language proof sketches \citep{openai2023gpt4}.  A single generated proof can be plausible and still wrong.  One response is to train a verifier that scores candidate solutions and to pick the highest‑scoring one \citep{cobbe2021training}.
+
+Population‑level test‑time scaling, as used here, means sampling a \emph{population} of proof candidates, scoring each, and selecting one by its score.  The idea is related to evolutionary algorithms \citep{holland1992adaptation} and to reinforcement learning from feedback \citep{ouyang2022training}.  This paper describes a small implementation named \textbf{MaxProof}.  It runs without a language model and has not been evaluated; it is a code skeleton for such a study.
 
 \section{Related Work}
-Generative‑verifier architectures have been explored for code synthesis \citep{chen2021evaluating}, question answering \citep{nakano2021self}, and mathematical reasoning \citep{cobbe2021training}.  Reinforcement learning from human feedback (RLHF) has been applied to improve LLMs for reasoning tasks \citep{ouyang2022training}.  Population‑based methods such as evolutionary strategies \citep{salimans2017evolution} and Monte‑Carlo Tree Search \citep{silver2016mastering} have demonstrated the benefits of exploring multiple candidates.  Our work unifies these strands by providing a reproducible pipeline that couples RL training with a test‑time tournament over a population of proof candidates.
+Sampling many candidates and selecting among them has been studied for code synthesis \citep{chen2021evaluating}, where a model is sampled repeatedly and the samples are checked, and for mathematical word problems, where a trained verifier ranks sampled solutions \citep{cobbe2021training}.  Self‑consistency samples several reasoning paths and takes the most common answer \citep{wang2022selfconsistency}.  Reinforcement learning from human feedback has been used to make language models follow instructions \citep{ouyang2022training}.  Evolution strategies \citep{salimans2017evolution} and Monte‑Carlo tree search \citep{silver2016mastering} are other methods that explore many candidates before committing to one.  The code described here combines a scoring step, a repair step and a diversity‑aware selection step in one pipeline; it does not reproduce or compare against any of the cited methods.
 
 \section{Methodology}
-The MaxProof pipeline consists of three logical stages (Figure~\ref{fig:arch}):
+The MaxProof pipeline consists of four stages (Figure~\ref{fig:arch}):
 
 \begin{enumerate}
-    \item \textbf{Generator} (\texttt{generator} module): a causal LLM fine‑tuned to emit proof steps conditioned on a theorem statement.  Generation is stochastic; temperature and nucleus sampling control diversity.
-    \item \textbf{Verifier} (\texttt{repair} module): a lightweight symbolic checker that parses the generated proof, validates each inference rule, and returns a binary validity flag together with a scalar confidence score.
-    \item \textbf{Tournament} (\texttt{tournament} module): given a theorem, the generator produces $N$ candidates (population size).  Each candidate is fed to the verifier; the verifier’s confidence scores are used to rank candidates.  The top‑ranked proof is returned to the user.
+    \item \textbf{Generate} (\texttt{generator} module): \texttt{ProofGenerator.generate} returns \texttt{population\_size} candidates (default 8), each with its text and per‑token log‑probabilities.  Without a model it fills three fixed templates (direct, contradiction, induction).  If a Hugging Face‑style model and tokenizer are passed in, it samples from the model with temperature and nucleus sampling.
+    \item \textbf{Verify} (\texttt{verifier} module): \texttt{ProofVerifier.score} returns a confidence in $[0,1]$ and a per‑token error mask.  Without a model the confidence combines counts of logical connectives, mathematical terms and a conclusion marker, minus a penalty for patterns such as \texttt{3 = 5}.  With a model it is the class‑1 probability of a sequence classifier, and the mask is all zeros.  It scores text; it does not check that a proof is correct.
+    \item \textbf{Repair} (\texttt{repair} module): each candidate whose confidence is below \texttt{verifier\_threshold} (0.5) is passed to \texttt{ProofRepair.repair}, which uses the error mask.  Without a model this is a set of regular‑expression substitutions and a missing ``QED'' is appended.  A repaired text replaces the original only if its re‑scored confidence is higher.  This repeats for at most \texttt{max\_repair\_rounds} (2) rounds.
+    \item \textbf{Select} (\texttt{tournament} module): \texttt{TournamentSelector.select} ranks candidates by confidence plus \texttt{diversity\_weight} (0.1) times the candidate's mean normalised Levenshtein distance to the others, and returns the top one.
 \end{enumerate}
 
-During training, the \texttt{rl\_trainer} module runs a policy‑gradient algorithm.  The generator’s parameters $\theta$ are updated to maximize the expected reward $R$, where $R$ is the verifier’s confidence for a valid proof and a penalty for invalid proofs:
+\texttt{RLTrainer.step} stores each candidate's confidence as a reward, with an advantage against a moving‑average baseline, in a replay buffer.  \texttt{RLTrainer.update\_policy} computes a clipped policy‑gradient loss from stored experiences of the form
 \[
-    \nabla_\theta J(\theta) \approx \frac{1}{M}\sum_{i=1}^{M}\nabla_\theta \log \pi_\theta(a_i|s_i)\, (R_i - b),
+    L = -\min\bigl(\rho\,A,\ \mathrm{clip}(\rho,1-\epsilon,1+\epsilon)\,A\bigr),
 \]
-with $b$ a baseline estimated by a moving average of past rewards.  The RL loop runs on synthetic theorem–proof pairs stored in the \texttt{data} module.
+where $A$ is the stored advantage and $\rho$ is computed from the candidate's mean log‑probability under the sampling policy.  Because that ratio is not taken against a second, updated policy, and the optimiser step builds a new tensor from the scalar loss, no gradient reaches the generator's parameters.  The trainer is a sketch, and no training run is recorded.
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.8\linewidth]{architecture.png}
-    \caption{High‑level architecture of MaxProof.  The generator produces a population of candidates; the verifier scores each; the tournament selects the highest‑scoring proof.}
+    \fbox{\parbox{0.85\linewidth}{\centering Statement $\rightarrow$ Generate ($N$ candidates) $\rightarrow$ Verify (score, error mask) $\rightarrow$ Repair (candidates below threshold) $\rightarrow$ Select (score plus diversity) $\rightarrow$ one proof}}
+    \caption{Data flow of one call to \texttt{ProofPipeline.run}.  The reward bookkeeping of \texttt{RLTrainer.step} runs after repair and does not change the selected proof.}
     \label{fig:arch}
 \end{figure}
 
 \section{Implementation}
-The repository follows a standard \texttt{src/} layout:
+The repository uses a \texttt{src/llm\_proof\_tournament/} layout:
 
 \begin{description}
-    \item[\texttt{src/config}] Configuration utilities (YAML parsing, default hyper‑parameters).
-    \item[\texttt{src/data}] Synthetic theorem generator and dataset loaders.
-    \item[\texttt{src/generator}] Wrapper around a HuggingFace \texttt{AutoModelForCausalLM} that implements stochastic sampling.
-    \item[\texttt{src/repair}] Simple rule‑based verifier; currently supports propositional logic and a small set of arithmetic inference rules.
-    \item[\texttt{src/rl\_trainer}] Policy‑gradient trainer that interacts with \texttt{generator} and \texttt{repair}.
-    \item[\texttt{src/tournament}] Orchestrates population generation, parallel verification (via \texttt{concurrent.futures}), and ranking.
-    \item[\texttt{src/utils}] Helper functions (logging, timing, deterministic seed handling).
-    \item[\texttt{src/main.py}] Command‑line entry point exposing three sub‑commands: \texttt{train}, \texttt{test}, and \texttt{run\_tournament}.
+    \item[\texttt{config}] A \texttt{Config} dataclass of settings (population size, thresholds, model names, RL settings).  The model names (\texttt{gpt2}, \texttt{roberta-base}) are not loaded by any code.  The field \texttt{use\_heuristic} is not read anywhere.
+    \item[\texttt{data}] \texttt{ProofDataset}, which returns ten built‑in elementary number‑theory statements with proofs.  It does not download datasets.
+    \item[\texttt{generator}] \texttt{ProofGenerator}: templates, or sampling from a model passed in.
+    \item[\texttt{verifier}] \texttt{ProofVerifier}: keyword scoring, or a classifier passed in.
+    \item[\texttt{repair}] \texttt{ProofRepair}: substitutions, or a model passed in.
+    \item[\texttt{tournament}] \texttt{TournamentSelector}: ranking by confidence and diversity.
+    \item[\texttt{rl\_trainer}] \texttt{RLTrainer} and a replay buffer.
+    \item[\texttt{utils}] \texttt{ProofCandidate}, \texttt{VerifierOutput}, a tokenizer, \texttt{levenshtein}, \texttt{calibrate\_confidence}.
+    \item[\texttt{main}] \texttt{ProofPipeline}, with \texttt{run} for one statement and \texttt{run\_batch} for several.
 \end{description}
 
+There is no command‑line interface.  Candidates are processed one after another; nothing runs in parallel.
+
 \subsection{API}
-The top‑level package \texttt{llm\_proof\_tournament} exposes the following importable symbols:
+The package root exports the classes listed above:
 
 \begin{verbatim}
-from llm_proof_tournament.generator import ProofGenerator
-from llm_proof_tournament.repair import ProofVerifier
-from llm_proof_tournament.tournament import ProofTournament
+from llm_proof_tournament import Config, ProofPipeline
+
+result = ProofPipeline(Config()).run(
+    "Prove that n^2 - n is even for all integers n.")
+print(result.proof_text, result.confidence)
 \end{verbatim}
 
-Each class provides a minimal, well‑documented interface (e.g., \texttt{generate()}, \texttt{verify()}, \texttt{run()}).
+The torch‑dependent paths import \texttt{torch} only when a model is passed in; \texttt{torch} is not a declared dependency.
 
 \subsection{Testing}
-The test suite (under \texttt{tests/}) uses \texttt{pytest} and contains three core tests:
-
-\begin{enumerate}
-    \item \textbf{test\_generation}: asserts that the generator returns a non‑empty string and that sampling with a fixed seed is deterministic.
-    \item \textbf{test\_verification}: feeds a known valid proof to the verifier and checks that \texttt{is\_valid=True}.  It also feeds a deliberately corrupted proof (e.g., an invalid inference) and asserts \texttt{is\_valid=False}.
-    \item \textbf{test\_tournament}: runs a tournament with population size $N=5$ on a simple theorem.  The test constructs one valid candidate and four corrupted candidates; it verifies that the tournament returns the valid proof as the top‑ranked result.
-\end{enumerate}
-
-These tests collectively demonstrate that the system can generate, verify, and correctly rank multiple proof candidates, and that a mathematically valid proof is preferred over corrupted alternatives.  No quantitative performance metrics are reported; the tests serve as functional correctness guarantees.
-
-\section{Validation \& Limitations}
-The current test suite validates the logical flow of the pipeline but does not measure scaling properties (e.g., how accuracy or runtime varies with population size, model size, or RL training steps).  Limitations include:
+The \texttt{pytest} suite in \texttt{tests/} has 55 tests in six files (generator, verifier, repair, tournament, end to end, packaging).  All 55 passed in one run in December 2026.  They check, for the default rule mode, for example:
 
 \begin{itemize}
-    \item The verifier implements only a toy propositional logic; extending to richer mathematical domains (e.g., first‑order logic) is future work.
-    \item RL training is performed on synthetic data; real theorem corpora (e.g., \texttt{miniF2F}) have not been integrated.
-    \item Parallel verification is limited to CPU threads; GPU‑accelerated verification is not explored.
-    \item No empirical evaluation of population‑level scaling has been conducted; the paper deliberately avoids fabricating results.
+    \item the generator returns the requested number of candidates with non‑empty text, log‑probabilities and unique ids;
+    \item the verifier gives a scripted valid proof a higher confidence than a scripted corrupted text (``Let n be something. Then 2 = 3 obviously wrong.\ \ldots''), keeps confidence in $[0,1]$ and gives an empty text zero;
+    \item repair removes the corruption patterns, appends ``QED'' when missing and raises a corrupted text's score;
+    \item the selector returns the highest‑confidence candidate, and with the diversity weight at zero the result is deterministic;
+    \item the pipeline returns a candidate, and the selector ranks the scripted valid text above the scripted corrupted one.
+\end{itemize}
+
+Because the verifier is a keyword scorer, these tests show that the code behaves as written.  They do not show that the system can tell a correct proof from an incorrect one in general.  No determinism‑under‑fixed‑seed test exists.
+
+\section{Evaluation and Limitations}
+No benchmark has been run.  The tests above check that the code runs as intended; they do not measure how accuracy or runtime changes with population size, model size or training.  Limitations:
+
+\begin{itemize}
+    \item The verifier is a keyword and pattern counter.  In one run the default pipeline returned a template proof for the statement above with confidence about 0.94, which shows that the score rewards the shape of a proof, not its logic.
+    \item There is no symbolic checker, no logic kernel and no connection to a proof assistant.
+    \item The reinforcement‑learning trainer does not update the generator.
+    \item The model‑backed paths of the generator, verifier and repair step have not been run in this repository.
+    \item The only data is ten built‑in problems; no theorem corpus (such as miniF2F) is used.
+    \item Verification is sequential on one thread.
 \end{itemize}
 
 \section{Conclusion and Future Work}
-We introduced MaxProof, a reference implementation of a generative‑verifier RL pipeline that performs population‑level test‑time scaling for automated proof generation.  The packaged project provides a clean API, a reproducible training loop, and a test suite that verifies functional correctness.  Future work will focus on (i) integrating formal proof assistants (e.g., Lean) as verifiers, (ii) benchmarking scaling behaviour across population sizes and model scales, (iii) applying the pipeline to benchmark theorem‑proving datasets, and (iv) exploring more sophisticated selection mechanisms such as bandit‑based adaptive sampling.
+MaxProof is a small, runnable skeleton for population‑level selection of proof candidates: generate, score, repair and select, with a diversity bonus.  Its default mode uses templates and keyword rules, and nothing about its accuracy has been measured.  Work that would turn it into a study includes replacing the keyword verifier with a trained or formal one (for example a proof assistant such as Lean), connecting a language model, making the trainer update the generator, and measuring accuracy against population size on a theorem benchmark.
 
 \clearpage
-\bibliographystyle{plainnat}
-\bibliography{references}
-
 \begin{thebibliography}{99}
-\bibitem[Chen et~al., 2023]{chen2023gpt}
-Chen, M., et al. (2023).
+\bibitem[OpenAI(2023)]{openai2023gpt4}
+OpenAI (2023).
 \newblock {GPT‑4 Technical Report}.
-\newblock \emph{arXiv preprint arXiv:2303.08774}.
+\newblock arXiv:2303.08774.
 
-\bibitem[Chen et~al., 2021]{chen2021evaluating}
-Chen, X., et al. (2021).
-\newblock {Evaluating Large Language Models for Code Generation}.
-\newblock In \emph{Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing}.
+\bibitem[Chen et~al.(2021)]{chen2021evaluating}
+Chen, M., Tworek, J., Jun, H., et al. (2021).
+\newblock {Evaluating Large Language Models Trained on Code}.
+\newblock arXiv:2107.03374.
 
-\bibitem[Cobbe et~al., 2021]{cobbe2021training}
-Cobbe, K., et al. (2021).
+\bibitem[Cobbe et~al.(2021)]{cobbe2021training}
+Cobbe, K., Kosaraju, V., Bavarian, M., et al. (2021).
 \newblock {Training Verifiers to Solve Math Word Problems}.
-\newblock In \emph{Advances in Neural Information Processing Systems}.
+\newblock arXiv:2110.14168.
 
-\bibitem[Holland, 1992]{holland1992adaptation}
+\bibitem[Holland(1992)]{holland1992adaptation}
 Holland, J.~H. (1992).
 \newblock \emph{Adaptation in Natural and Artificial Systems}.
-\newblock MIT Press.
+\newblock MIT Press.  doi:10.7551/mitpress/1090.001.0001.
 
-\bibitem[Lee et~al., 2022]{lee2022verifier}
-Lee, K., et al. (2022).
-\newblock {Verifier‑Guided Generation for Structured Text}.
-\newblock In \emph{Proceedings of the 2022 Conference on Neural Information Processing Systems}.
-
-\bibitem[Nakano et~al., 2021]{nakano2021self}
-Nakano, R., et al. (2021).
-\newblock {Self‑Consistency Improves Chain‑of‑Thought Reasoning in Language Models}.
-\newblock \emph{arXiv preprint arXiv:2109.07584}.
-
-\bibitem[Ouyang et~al., 2022]{ouyang2022training}
-Ouyang, L., et al. (2022).
+\bibitem[Ouyang et~al.(2022)]{ouyang2022training}
+Ouyang, L., Wu, J., Jiang, X., et al. (2022).
 \newblock {Training Language Models to Follow Instructions with Human Feedback}.
-\newblock \emph{arXiv preprint arXiv:2203.02155}.
+\newblock arXiv:2203.02155.
 
-\bibitem[Salimans et~al., 2017]{salimans2017evolution}
-Salimans, T., et al. (2017).
+\bibitem[Wang et~al.(2022)]{wang2022selfconsistency}
+Wang, X., Wei, J., Schuurmans, D., et al. (2022).
+\newblock {Self‑Consistency Improves Chain of Thought Reasoning in Language Models}.
+\newblock arXiv:2203.11171.
+
+\bibitem[Salimans et~al.(2017)]{salimans2017evolution}
+Salimans, T., Ho, J., Chen, X., et al. (2017).
 \newblock {Evolution Strategies as a Scalable Alternative to Reinforcement Learning}.
-\newblock In \emph{Proceedings of the International Conference on Machine Learning}.
+\newblock arXiv:1703.03864.
 
-\bibitem[Silver et~al., 2016]{silver2016mastering}
-Silver, D., et al. (2016).
+\bibitem[Silver et~al.(2016)]{silver2016mastering}
+Silver, D., Huang, A., Maddison, C.~J., et al. (2016).
 \newblock {Mastering the Game of Go with Deep Neural Networks and Tree Search}.
-\newblock \emph{Nature}, 529(7587):484--489.
+\newblock \emph{Nature}, 529:484--489.  doi:10.1038/nature16961.
 \end{thebibliography}
 
 \end{document}

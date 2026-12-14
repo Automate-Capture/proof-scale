@@ -1,6 +1,6 @@
 site_name: ProofScale
 site_url: https://automate-capture.github.io/proof-scale/
-site_description: "Population‑level test‑time scaling for LLM‑driven mathematical proofs."
+site_description: "Prototype that generates, scores, repairs and selects candidate proofs for one statement."
 site_author: Andrew Young
 repo_url: https://github.com/Automate-Capture/proof-scale
 repo_name: Automate-Capture/proof-scale

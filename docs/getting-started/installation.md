@@ -6,7 +6,7 @@ Install the latest version directly from GitHub:
 pip install git+https://github.com/Automate-Capture/proof-scale.git
 ```
 
-Requires Python ≥ 3.10.
+Requires Python ≥ 3.10. The only runtime dependency is `numpy`. The distribution is named `proof-scale`; the package you import is `llm_proof_tournament`.
 
 ### Development install
 
