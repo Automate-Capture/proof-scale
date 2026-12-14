@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Population‑level test‑time scaling for LLM‑driven mathematical proofs.">
+        <meta name="description" content="Prototype that generates, scores, repairs and selects candidate proofs for one statement.">
       
       
         <meta name="author" content="Andrew Young">
@@ -951,7 +951,7 @@
 
 
 <h1 id="api-reference">API Reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>
-<p><code>ProofScale</code> is imported as <code>llm_proof_tournament</code>. The public API:</p>
+<p>The distribution <code>proof-scale</code> is imported as <code>llm_proof_tournament</code>. The public API:</p>
 <div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">llm_proof_tournament</span>
 </code></pre></div>
 <h3 id="config"><code>Config</code><a class="headerlink" href="#config" title="Permanent link">&para;</a></h3>
@@ -959,7 +959,7 @@
 <h3 id="proofcandidate"><code>ProofCandidate</code><a class="headerlink" href="#proofcandidate" title="Permanent link">&para;</a></h3>
 <p>Data model.</p>
 <h3 id="proofdataset"><code>ProofDataset</code><a class="headerlink" href="#proofdataset" title="Permanent link">&para;</a></h3>
-<p>Data model.</p>
+<p>Ten built-in statements with proofs.</p>
 <h3 id="proofgenerator"><code>ProofGenerator</code><a class="headerlink" href="#proofgenerator" title="Permanent link">&para;</a></h3>
 <p>Key methods: <code>generate()</code>, <code>get_parameters()</code></p>
 <h3 id="proofpipeline"><code>ProofPipeline</code><a class="headerlink" href="#proofpipeline" title="Permanent link">&para;</a></h3>
@@ -967,9 +967,9 @@
 <h3 id="proofrepair"><code>ProofRepair</code><a class="headerlink" href="#proofrepair" title="Permanent link">&para;</a></h3>
 <p>Key methods: <code>repair()</code></p>
 <h3 id="proofverifier"><code>ProofVerifier</code><a class="headerlink" href="#proofverifier" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>score()</code></p>
+<p>Key methods: <code>score()</code>. Scores text with keyword rules or a classifier you pass in; it is not a proof checker.</p>
 <h3 id="rltrainer"><code>RLTrainer</code><a class="headerlink" href="#rltrainer" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>step()</code>, <code>update_policy()</code></p>
+<p>Key methods: <code>step()</code>, <code>update_policy()</code>. Computes a loss from stored rewards; does not update the generator's weights.</p>
 <h3 id="tournamentselector"><code>TournamentSelector</code><a class="headerlink" href="#tournamentselector" title="Permanent link">&para;</a></h3>
 <p>Key methods: <code>select()</code>, <code>select_top_k()</code>, <code>tournament_round()</code></p>
 <h3 id="verifieroutput"><code>VerifierOutput</code><a class="headerlink" href="#verifieroutput" title="Permanent link">&para;</a></h3>

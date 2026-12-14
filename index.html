@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Population‑level test‑time scaling for LLM‑driven mathematical proofs.">
+        <meta name="description" content="Prototype that generates, scores, repairs and selects candidate proofs for one statement.">
       
       
         <meta name="author" content="Andrew Young">
@@ -751,18 +751,18 @@
 
 
 <h1 id="proofscale">ProofScale<a class="headerlink" href="#proofscale" title="Permanent link">&para;</a></h1>
-<p><strong>Population‑level test‑time scaling for LLM‑driven mathematical proofs.</strong></p>
-<p>ProofScale turns a single proof attempt into a population: generate many candidates, verify and critique each, repair the promising ones, and select a winner via a diversity‑aware tournament — with an optional RL loop to improve the generator. A heuristic mode runs the full pipeline with no model downloads.</p>
+<p><strong>A prototype that writes many candidate proofs for one statement, scores each, repairs the weak ones and returns the best.</strong></p>
+<p>ProofScale turns a single proof attempt into a population. For one statement it generates candidates, scores each with a verifier, rewrites candidates that score below a threshold, and selects one by score plus a small bonus for being different from the others. By default it uses no language model: the generator fills three fixed templates and the verifier counts keywords, so the score rewards the shape of a proof, not its logic.</p>
+<p>The model-backed code paths (a causal language model for generation, a sequence classifier for scoring) are written but this repository records no run of them. There is no symbolic or formal proof checker, the reinforcement-learning trainer does not update the generator, and no benchmark result is recorded.</p>
 <h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">llm_proof_tournament</span><span class="w"> </span><span class="kn">import</span> <span class="n">Config</span><span class="p">,</span> <span class="n">ProofPipeline</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># Heuristic mode runs the whole pipeline with no model downloads</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">config</span> <span class="o">=</span> <span class="n">Config</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">use_heuristic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">pipeline</span> <span class="o">=</span> <span class="n">ProofPipeline</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">result</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">&quot;Prove that n^2 - n is even for all integers n.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">proof_text</span><span class="p">)</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">confidence</span><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># With no model objects passed in, every stage uses its built-in rules.</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">pipeline</span> <span class="o">=</span> <span class="n">ProofPipeline</span><span class="p">(</span><span class="n">Config</span><span class="p">())</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Prove that n^2 - n is even for all integers n."</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">proof_text</span><span class="p">)</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">confidence</span><span class="p">)</span>
 </code></pre></div>
 <p>See <a href="getting-started/installation/">Installation</a> and the <a href="getting-started/quick-start/">Quick Start guide</a> to go further, or the <a href="reference/">API Reference</a>.</p>
 

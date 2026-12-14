@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Population‑level test‑time scaling for LLM‑driven mathematical proofs.">
+        <meta name="description" content="Prototype that generates, scores, repairs and selects candidate proofs for one statement.">
       
       
         <meta name="author" content="Andrew Young">
@@ -753,17 +753,22 @@
 
 
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
-<p>ProofScale is organized around a small set of modules that form a pipeline:</p>
+<p>For one statement, <code>ProofPipeline.run</code> runs four stages in order:</p>
 <pre class="mermaid"><code>flowchart LR
     A["Generator"]
     B["Verifier"]
     C["Repair"]
     D["Tournament"]
-    E["RL trainer"]
     A --&gt; B
     B --&gt; C
-    C --&gt; D
-    D --&gt; E</code></pre>
+    C --&gt; D</code></pre>
+<ol>
+<li><strong>Generate.</strong> <code>ProofGenerator.generate</code> draws <code>population_size</code> candidates (default 8). Without a model it fills three fixed templates; with a model and tokenizer passed in it samples from the model.</li>
+<li><strong>Verify.</strong> <code>ProofVerifier.score</code> returns a confidence from 0 to 1 and a per-token error mask. Without a model it counts logical connectives, mathematical terms and a conclusion marker and penalises patterns such as <code>3 = 5</code>. With a model it is the class-1 probability of a sequence classifier.</li>
+<li><strong>Repair.</strong> Candidates below <code>verifier_threshold</code> (0.5) go to <code>ProofRepair.repair</code>. A repaired draft replaces the original only if its re-scored confidence is higher. This repeats for up to <code>max_repair_rounds</code> (2) rounds.</li>
+<li><strong>Select.</strong> <code>TournamentSelector.select</code> ranks by confidence plus <code>diversity_weight</code> (0.1) times the draft's mean normalised Levenshtein distance to the others, and returns the top draft.</li>
+</ol>
+<p><code>RLTrainer.step</code> also records each draft's score as a reward in a replay buffer. <code>RLTrainer.update_policy</code> computes a clipped policy-gradient loss from it, but its optimiser step does not update the generator's weights, so training is a sketch.</p>
 <h2 id="modules">Modules<a class="headerlink" href="#modules" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -775,39 +780,39 @@
 <tbody>
 <tr>
 <td><code>config</code></td>
-<td>Configuration for the proof tournament pipeline.</td>
+<td><code>Config</code> dataclass of settings. The model names it holds are not loaded by any code, and <code>use_heuristic</code> is not read.</td>
 </tr>
 <tr>
 <td><code>data</code></td>
-<td>Dataset loading for proof tournament training and evaluation.</td>
+<td><code>ProofDataset</code>: ten built-in elementary number-theory statements with proofs. It does not download data.</td>
 </tr>
 <tr>
 <td><code>generator</code></td>
-<td>Proof generation via transformer sampling with RL-guided decoding.</td>
+<td><code>ProofGenerator</code>: template proofs, or sampling from a model passed in.</td>
 </tr>
 <tr>
 <td><code>main</code></td>
-<td>High-level orchestrator for the proof tournament pipeline.</td>
+<td><code>ProofPipeline</code>: the orchestrator described above.</td>
 </tr>
 <tr>
 <td><code>repair</code></td>
-<td>Proof repair: fixes flawed proofs using verifier error masks.</td>
+<td><code>ProofRepair</code>: regular-expression substitutions, or a model passed in.</td>
 </tr>
 <tr>
 <td><code>rl_trainer</code></td>
-<td>PPO-style reinforcement learning trainer for the proof generator.</td>
+<td><code>RLTrainer</code> and a replay buffer; a sketch that does not update weights.</td>
 </tr>
 <tr>
 <td><code>tournament</code></td>
-<td>Tournament selection over a population of proof candidates.</td>
+<td><code>TournamentSelector</code>: ranking by confidence and diversity.</td>
 </tr>
 <tr>
 <td><code>utils</code></td>
-<td>Data containers and utility functions for the proof tournament pipeline.</td>
+<td><code>ProofCandidate</code>, <code>VerifierOutput</code>, a tokenizer, <code>levenshtein</code>, <code>calibrate_confidence</code>.</td>
 </tr>
 <tr>
 <td><code>verifier</code></td>
-<td>Proof verification: scores candidates for mathematical validity.</td>
+<td><code>ProofVerifier</code>: keyword scoring, or a classifier passed in. It scores text; it does not check that a proof is correct.</td>
 </tr>
 </tbody>
 </table>

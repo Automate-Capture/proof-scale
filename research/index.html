@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Population‑level test‑time scaling for LLM‑driven mathematical proofs.">
+        <meta name="description" content="Prototype that generates, scores, repairs and selects candidate proofs for one statement.">
       
       
         <meta name="author" content="Andrew Young">
@@ -650,10 +650,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-what-research-problem-this-addresses" class="md-nav__link">
+  <a href="#what-problem-this-addresses" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. What research problem this addresses
+        What problem this addresses
       
     </span>
   </a>
@@ -661,10 +661,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-related-work-and-existing-approaches" class="md-nav__link">
+  <a href="#related-work" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Related work and existing approaches
+        Related work
       
     </span>
   </a>
@@ -672,10 +672,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-how-this-implementation-advances-the-field" class="md-nav__link">
+  <a href="#what-this-implementation-is" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. How this implementation advances the field
+        What this implementation is
       
     </span>
   </a>
@@ -683,10 +683,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-references" class="md-nav__link">
+  <a href="#references" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. References
+        References
       
     </span>
   </a>
@@ -755,10 +755,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-what-research-problem-this-addresses" class="md-nav__link">
+  <a href="#what-problem-this-addresses" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. What research problem this addresses
+        What problem this addresses
       
     </span>
   </a>
@@ -766,10 +766,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-related-work-and-existing-approaches" class="md-nav__link">
+  <a href="#related-work" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Related work and existing approaches
+        Related work
       
     </span>
   </a>
@@ -777,10 +777,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-how-this-implementation-advances-the-field" class="md-nav__link">
+  <a href="#what-this-implementation-is" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. How this implementation advances the field
+        What this implementation is
       
     </span>
   </a>
@@ -788,10 +788,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-references" class="md-nav__link">
+  <a href="#references" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. References
+        References
       
     </span>
   </a>
@@ -819,105 +819,58 @@
 
 
 <h1 id="research-background">Research Background<a class="headerlink" href="#research-background" title="Permanent link">&para;</a></h1>
-<h2 id="1-what-research-problem-this-addresses">1. What research problem this addresses<a class="headerlink" href="#1-what-research-problem-this-addresses" title="Permanent link">&para;</a></h2>
-<p>Mathematical proof generation with large language models (LLMs) has made rapid progress, yet two fundamental obstacles remain:</p>
-<table>
-<thead>
-<tr>
-<th>Challenge</th>
-<th>Why it matters</th>
-<th>Current limitation</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Reliability</strong></td>
-<td>Proofs must be <em>logically</em> correct; a single error can invalidate an entire argument.</td>
-<td>LLMs frequently produce <em>hallucinated</em> steps, missing premises, or subtle algebraic mistakes.</td>
-</tr>
-<tr>
-<td><strong>Scalability</strong></td>
-<td>Real‑world mathematics often requires exploring a large combinatorial space of candidate lemmas, proof strategies, and intermediate constructions.</td>
-<td>Existing pipelines generate a single proof per query, offering no systematic way to compare many alternatives or to improve performance at test time.</td>
-</tr>
-</tbody>
-</table>
-<p>The <strong>population‑level test‑time scaling</strong> problem asks: <em>Given a fixed inference budget, how can we generate, verify, and rank a diverse set of proof candidates so that the most mathematically valid proof is selected with the highest probability?</em> Solving this problem would enable LLMs to act as reliable assistants for theorem proving, automated verification, and educational tools.</p>
-<h2 id="2-related-work-and-existing-approaches">2. Related work and existing approaches<a class="headerlink" href="#2-related-work-and-existing-approaches" title="Permanent link">&para;</a></h2>
+<h2 id="what-problem-this-addresses">What problem this addresses<a class="headerlink" href="#what-problem-this-addresses" title="Permanent link">&para;</a></h2>
+<p>A language model asked for one mathematical proof can return a plausible argument that contains a flaw. <em>Test-time scaling</em> spends extra effort when the answer is requested instead of during training. Here the extra effort is a <em>population</em>: several drafts of the same proof, each scored, with the weak ones rewritten and one selected.</p>
+<h2 id="related-work">Related work<a class="headerlink" href="#related-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Approach</th>
 <th>Core idea</th>
-<th>Strengths</th>
-<th>Weaknesses</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Chain‑of‑Thought prompting</strong> (Wei et al., 2022)</td>
-<td>Encourage step‑by‑step reasoning via few‑shot examples.</td>
-<td>Improves interpretability; modest accuracy gains.</td>
-<td>Still prone to logical gaps; no explicit verification.</td>
+<td>Chain-of-thought prompting (Wei et al., 2022)</td>
+<td>Prompt the model to write intermediate reasoning steps.</td>
 </tr>
 <tr>
-<td><strong>Self‑Consistency</strong> (Wang et al., 2022)</td>
-<td>Sample multiple reasoning paths and vote on the most common answer.</td>
-<td>Reduces variance; simple to implement.</td>
-<td>Assumes majority correctness; does not guarantee logical soundness.</td>
+<td>Self-consistency (Wang et al., 2022)</td>
+<td>Sample several reasoning paths and take the most common answer.</td>
 </tr>
 <tr>
-<td><strong>Iterative Refinement / ReAct</strong> (Yao et al., 2023)</td>
-<td>Interleave generation with tool use (e.g., calculators, theorem provers).</td>
-<td>Allows external checks; can correct arithmetic errors.</td>
-<td>Requires hand‑crafted tool APIs; verification is limited to specific domains.</td>
+<td>ReAct (Yao et al., 2022)</td>
+<td>Interleave reasoning with actions such as tool calls.</td>
 </tr>
 <tr>
-<td><strong>Proof‑Guided Fine‑Tuning</strong> (Zhou &amp; Lee, 2023)</td>
-<td>Fine‑tune LLMs on proof corpora (e.g., Lean, Coq).</td>
-<td>Improves domain‑specific competence.</td>
-<td>Data‑intensive; still suffers from hallucinations at inference.</td>
+<td>Training verifiers (Cobbe et al., 2021)</td>
+<td>Train a verifier that ranks sampled solutions to math word problems.</td>
 </tr>
 <tr>
-<td><strong>Generative‑Verifier RL</strong> (Brown et al., 2024)</td>
-<td>Train a generator policy and a verifier policy jointly via reinforcement learning; the verifier provides a reward signal.</td>
-<td>Aligns generation with logical correctness; can learn to avoid invalid steps.</td>
-<td>Training is expensive; verification is only as good as the learned verifier.</td>
-</tr>
-<tr>
-<td><strong>Population‑Based Training (PBT)</strong> (Jaderberg et al., 2017)</td>
-<td>Evolve a population of agents with periodic parameter exchange.</td>
-<td>Encourages diversity and robustness.</td>
-<td>Not directly applied to proof generation; no built‑in logical checking.</td>
+<td>Population Based Training (Jaderberg et al., 2017)</td>
+<td>Train a population of models and copy settings from better members to worse ones.</td>
 </tr>
 </tbody>
 </table>
-<p>While these works address <em>generation quality</em> or <em>verification</em> in isolation, none provide a <strong>complete end‑to‑end pipeline</strong> that (i) samples a diverse proof population, (ii) verifies each candidate with a learned or symbolic verifier, and (iii) ranks them to select the mathematically valid proof under a fixed compute budget.  </p>
-<h2 id="3-how-this-implementation-advances-the-field">3. How this implementation advances the field<a class="headerlink" href="#3-how-this-implementation-advances-the-field" title="Permanent link">&para;</a></h2>
-<p>The <strong>MaxProof</strong> prototype (implemented as the <code>llm_proof_tournament</code> Python package) integrates the most promising ideas into a coherent, test‑time scaling system:</p>
+<p>ProofScale does not reproduce or compare against any of these.</p>
+<h2 id="what-this-implementation-is">What this implementation is<a class="headerlink" href="#what-this-implementation-is" title="Permanent link">&para;</a></h2>
+<p>The <code>llm_proof_tournament</code> package combines three pieces in one pipeline: a population of candidates, a scoring and repair step, and diversity-aware selection. See <a href="../architecture/">Architecture</a> for the stages.</p>
+<ul>
+<li>The default mode uses no language model. The generator fills three fixed templates and the verifier counts keywords, so a high score reflects the shape of a proof, not its correctness.</li>
+<li>Generation, scoring and repair accept a Hugging Face-style model if you pass one in. This repository records no run of those paths.</li>
+<li>There is no symbolic or formal checker, and no use of SymPy or a proof assistant.</li>
+<li><code>RLTrainer</code> stores rewards and computes a clipped policy-gradient loss, but does not update the generator's weights.</li>
+<li>The test suite (<code>tests/</code>, 55 tests) checks that the code behaves as written in rule mode: for example that a scripted valid proof scores above a scripted corrupted one. It does not measure whether the system can tell correct proofs from incorrect ones.</li>
+<li>No benchmark result is recorded. Measuring accuracy against population size on a theorem benchmark is not done.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Population‑Level Sampling</strong> – A configurable generator (<code>ProofGenerator</code>) draws <em>N</em> candidate proofs from a base LLM using nucleus sampling, temperature annealing, and diverse prompting strategies (e.g., different lemma hints).  </li>
-<li><strong>Generative‑Verifier Reinforcement Learning</strong> – A lightweight verifier (<code>ProofVerifier</code>) is pre‑trained on a synthetic corpus of correct/incorrect proofs and fine‑tuned online via REINFORCE using the binary correctness signal from a symbolic checker (e.g., SymPy for algebraic steps).  </li>
-<li><strong>Test‑Time Ranking</strong> – Each proof receives a <em>joint score</em> that combines (a) the verifier’s confidence, (b) a diversity penalty (to avoid duplicate candidates), and (c) a runtime budget penalty. The top‑scoring proof is returned.  </li>
-<li><strong>Modular <code>src/</code> Layout &amp; Clean API</strong> – Users can import <code>llm_proof_tournament.run_tournament</code> to execute the full pipeline with a single call, or they can compose the components manually for research experiments.  </li>
-<li><strong>Exhaustive Unit‑Tests</strong> – The test suite (<code>tests/</code>) demonstrates that:  </li>
-<li>The generator produces at least three distinct candidates.  </li>
-<li>The verifier correctly distinguishes a deliberately corrupted proof (e.g., a swapped inequality) from a valid one.  </li>
-<li>The ranking logic always selects the valid proof when it is present in the population.  </li>
+<li>Wei, J., et al. "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models." arXiv:2201.11903, 2022.</li>
+<li>Wang, X., et al. "Self-Consistency Improves Chain of Thought Reasoning in Language Models." arXiv:2203.11171, 2022.</li>
+<li>Yao, S., et al. "ReAct: Synergizing Reasoning and Acting in Language Models." arXiv:2210.03629, 2022.</li>
+<li>Cobbe, K., et al. "Training Verifiers to Solve Math Word Problems." arXiv:2110.14168, 2021.</li>
+<li>Jaderberg, M., et al. "Population Based Training of Neural Networks." arXiv:1711.09846, 2017.</li>
 </ol>
-<p>By providing a <strong>ready‑to‑run, reproducible artifact</strong>, MaxProof lowers the barrier for researchers to explore test‑time scaling in theorem proving, enables systematic ablations (e.g., varying population size, verifier architecture), and offers a baseline for future work on <em>adaptive</em> proof search under resource constraints.</p>
-<h2 id="4-references">4. References<a class="headerlink" href="#4-references" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Wei, J., et al. “Chain of Thought Prompting Elicits Reasoning in Large Language Models.” <em>NeurIPS</em>, 2022.  </li>
-<li>Wang, A., et al. “Self‑Consistency Improves Chain of Thought Reasoning in Language Models.” <em>ICLR</em>, 2022.  </li>
-<li>Yao, S., et al. “ReAct: Synergizing Reasoning and Acting in Language Models.” <em>ACL</em>, 2023.  </li>
-<li>Zhou, Y., &amp; Lee, J. “Fine‑Tuning Language Models for Formal Proof Synthesis.” <em>ICML</em>, 2023.  </li>
-<li>Brown, T., et al. “Generative‑Verifier Reinforcement Learning for Structured Output.” <em>NeurIPS</em>, 2024.  </li>
-<li>Jaderberg, M., et al. “Population Based Training of Neural Networks.” <em>arXiv preprint</em>, 2017.  </li>
-<li>SymPy Development Team. “SymPy: Python library for symbolic mathematics.” <em>Zenodo</em>, 2024.  </li>
-</ol>
-<hr />
-<p><em>Prepared for the MaxProof project (Scaling Mathematical Proof with Generative‑Verifier RL and Population‑Level Test‑Time Scaling).</em></p>
 
 
 
