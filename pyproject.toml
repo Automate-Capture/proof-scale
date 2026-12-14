@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "proof-scale"
 version = "0.1.0"
-description = "Population‑level test‑time scaling for LLM‑driven mathematical proofs."
+description = "Prototype that generates a population of candidate proofs, scores them with keyword rules or a classifier, repairs weak ones and selects one."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -43,6 +43,9 @@ Homepage = "https://github.com/Automate-Capture/proof-scale"
 Documentation = "https://automate-capture.github.io/proof-scale/"
 Repository = "https://github.com/Automate-Capture/proof-scale"
 Issues = "https://github.com/Automate-Capture/proof-scale/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/llm_proof_tournament"]
 
 [tool.ruff]
 line-length = 100
